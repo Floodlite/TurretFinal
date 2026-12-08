@@ -9,6 +9,8 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.BotchoCheese.Constants.RobotMap;
 
+import edu.wpi.first.math.controller.PIDController;
+
 
 public class Swivel extends SubsystemBase {
     // Single motor that feeds notes from the conveyor path into the shooter.
@@ -16,6 +18,11 @@ public class Swivel extends SubsystemBase {
 
     // Phoenix request reused for percent-output commands.
     private final DutyCycleOut swivelDuty  = new DutyCycleOut(0);
+
+    //Angle controls
+    private PIDController angleController; //TODO: Determine if an angle controller is usable here
+    private double angleSetpoint; //radians
+    private CANcoder canCoder;
 
     public Feeder() {
         swivel = new TalonFX(RobotMap.SWIVEL_MOTOR_ID);
@@ -30,6 +37,16 @@ public class Swivel extends SubsystemBase {
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
 
         swivel.getConfigurator().apply(config);
+
+        //The through-bore encoder should work the same as the regular encoder in the pose
+        canCoder = new CANCoder(RobotMap.CANCODER_ID); 
+        
+        //Angle controller configs(?)
+        /*
+        angleController = new PIDController(0, 0, 0); //PID values go here
+        angleController.setTolerance(0.025);
+        angleController.enableContinuousInput(-Math.PI, Math.PI);
+        */
     }
 
 
@@ -41,8 +58,33 @@ public class Swivel extends SubsystemBase {
         );
     }
 
-    public Command swivelToDegree(double degree) {
-        //TODO
+    //TODO Fix commadns to abide by the command syntax
+    //Automatically rotates the swivel to face a certain angle
+    public void swivelToDegree(double degrees) {
+        //Clamp degrees
+        if(degrees > 360.0) { degrees = 360.0; }
+        else if(degrees < 0) { degrees = 0.0; }
+
+        double currentAngle = canCoder.getState().Pose.getRotation().getRadians(); //TODO: Find the GetRotation equivalent for the canCoder
+        double angleToRotate = currentAngle - degrees.getRadians();
+
+        if(Math.Abs(angleToRotate) <= 0.05) { return; } //Reject request if the swivel is already close enough to the target
+        
+        bool counterclockwiseRotation = false;
+        if(angleToRotate < 0) { counterclockwiseRotation = true; }
+        while(Math.abs(angleToRotate - currentAngle) > 0.05) {
+            runSwivel(0.1);
+            currentAngle = canCoder.getState().Pose.getRotation().getRadians();
+        }
+        
+        /*
+        angleSetpoint = degrees.getRadians() + Math.PI + angleOffset;
+        angleController.reset();
+        angleController.setSetpoint(angleSetpoint);
+        double currentAngle = drivetrainSubsystem.getState().Pose.getRotation().getRadians();
+        double rotation = angleController.calculate(currentAngle, angleSetpoint);
+        */
+        
     }
 
     @Override
