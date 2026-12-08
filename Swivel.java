@@ -22,6 +22,7 @@ public class Swivel extends SubsystemBase {
     //Angle controls
     private PIDController angleController; //TODO: Determine if an angle controller is usable here
     private double angleSetpoint; //radians
+    private double currentAngle;
     private CANcoder canCoder;
 
     public Feeder() {
@@ -58,22 +59,29 @@ public class Swivel extends SubsystemBase {
         );
     }
 
-    //TODO Fix commadns to abide by the command syntax
+    //TODO: Fix commadns to abide by the command syntax
     //Automatically rotates the swivel to face a certain angle
     public void swivelToDegree(double degrees) {
         //Clamp degrees
         if(degrees > 360.0) { degrees = 360.0; }
         else if(degrees < 0) { degrees = 0.0; }
 
-        double currentAngle = canCoder.getState().Pose.getRotation().getRadians(); //TODO: Find the GetRotation equivalent for the canCoder
+        currentAngle = canCoder.getState().Pose.getRotation().getRadians(); //TODO: Find the GetRotation equivalent for the canCoder
         double angleToRotate = currentAngle - degrees.getRadians();
 
         if(Math.Abs(angleToRotate) <= 0.05) { return; } //Reject request if the swivel is already close enough to the target
         
-        bool counterclockwiseRotation = false;
-        if(angleToRotate < 0) { counterclockwiseRotation = true; }
-        while(Math.abs(angleToRotate - currentAngle) > 0.05) {
-            runSwivel(0.1);
+        bool clockwiseRotation = true;
+        if(angleToRotate < 0) { counterclockwiseRotation = false; }
+        
+        while(Math.abs(angleToRotate - currentAngle) > 0.08) {
+            if(clockwiseRotation) {
+                runSwivel(0.1);
+            }
+            else {
+                runSwivel(-0.1);
+            }
+            
             currentAngle = canCoder.getState().Pose.getRotation().getRadians();
         }
         
@@ -89,7 +97,7 @@ public class Swivel extends SubsystemBase {
 
     @Override
     public void Periodic() {
-        //TODO
-        //SmartDashboard.putNumber
+        SmartDashboard.putNumber("Swivel Current", swivel.getStatorCurrent().getValueAsDouble());
+        SmartDashboard.putNumber("Swivel Rotation", currentAngle); 
     }
 }
