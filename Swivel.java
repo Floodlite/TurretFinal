@@ -10,15 +10,15 @@ import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.BotchoCheese.Constants.RobotMap;
 
 
-public class Feeder extends SubsystemBase {
+public class Swivel extends SubsystemBase {
     // Single motor that feeds notes from the conveyor path into the shooter.
-    private final TalonFX feeder;
+    private final TalonFX swivel;
 
     // Phoenix request reused for percent-output commands.
-    private final DutyCycleOut feederDuty  = new DutyCycleOut(0);
+    private final DutyCycleOut swivelDuty  = new DutyCycleOut(0);
 
     public Feeder() {
-        feeder = new TalonFX(RobotMap.FEEDER_MOTOR_ID);
+        swivel = new TalonFX(RobotMap.SWIVEL_MOTOR_ID);
 
         TalonFXConfiguration config = new TalonFXConfiguration();
 
@@ -29,16 +29,25 @@ public class Feeder extends SubsystemBase {
 
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
 
-        feeder.getConfigurator().apply(config);
+        swivel.getConfigurator().apply(config);
     }
 
 
-    public Command runFeeder(double percent) {
+    public Command runSwivel(double percent) {
         // Runs until the command ends, then stops the feeder motor.
         return this.startEnd(
-            () -> feeder.setControl(feederDuty.withOutput(Math.max(-1.0, Math.min(1.0, percent)))),
-            () -> feeder.setControl(feederDuty.withOutput(0.0))
+            () -> swivel.setControl(swivelDuty.withOutput(Math.max(-1.0, Math.min(1.0, percent)))),
+            () -> swivel.setControl(swivelDuty.withOutput(0.0))
         );
     }
 
+    public Command swivelToDegree(double degree) {
+        //TODO
+    }
+
+    @Override
+    public void Periodic() {
+        //TODO
+        //SmartDashboard.putNumber
+    }
 }
