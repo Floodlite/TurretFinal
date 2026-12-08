@@ -1,70 +1,43 @@
 package frc.BotchoCheese.Subsystems;
 
-import com.ctre.phoenix6.configs.CurrentLimitsConfigs;
-import com.ctre.phoenix6.configs.TalonFXConfiguration;
-import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.hardware.TalonFX;
-import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.signals.NeutralModeValue;
+import com.ctre.phoenix6.controls.DutyCycleOut;
+import com.ctre.phoenix6.configs.TalonFXConfiguration;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.BotchoCheese.Constants.RobotMap;
 
-public class Pivot extends SubsystemBase {
-    // Fixed manual voltage used by the simple up/down pivot commands.
-    private static final double PIVOT_VOLTS = 4.0;
-    //private static final double PIVOT_TARGET_ROTATIONS = 8.0;
-    //private static final double PIVOT_FEEDFORWARD = 9.0;
 
-    private final TalonFX pivotLeader;
-    private final TalonFX pivotFollower;
+public class Feeder extends SubsystemBase {
+    // Single motor that feeds notes from the conveyor path into the shooter.
+    private final TalonFX feeder;
 
-    public Pivot() {
-        pivotLeader = new TalonFX(RobotMap.LEFT_PIVOT_MOTOR_ID);
-        pivotFollower = new TalonFX(RobotMap.RIGHT_PIVOT_MOTOR_ID);
+    // Phoenix request reused for percent-output commands.
+    private final DutyCycleOut feederDuty  = new DutyCycleOut(0);
 
-        TalonFXConfiguration pivotConfig = new TalonFXConfiguration();
+    public Feeder() {
+        feeder = new TalonFX(RobotMap.FEEDER_MOTOR_ID);
 
-        CurrentLimitsConfigs pivotLimits = new CurrentLimitsConfigs();
-        pivotLimits.StatorCurrentLimit = 60.0;
-        pivotLimits.StatorCurrentLimitEnable = true;
-        pivotLimits.SupplyCurrentLimit = 40.0;
-        pivotLimits.SupplyCurrentLimitEnable = true;
-        pivotConfig.CurrentLimits = pivotLimits;
-        pivotConfig.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+        TalonFXConfiguration config = new TalonFXConfiguration();
 
-        pivotLeader.getConfigurator().apply(pivotConfig);
-        pivotFollower.getConfigurator().apply(pivotConfig);
-        // The follower mirrors the leader with opposite motor alignment.
-        pivotFollower.setControl(new Follower(pivotLeader.getDeviceID(), MotorAlignmentValue.Opposed));
+        config.CurrentLimits.StatorCurrentLimit = 60;
+        config.CurrentLimits.StatorCurrentLimitEnable = true;
+        config.CurrentLimits.SupplyCurrentLimit = 40;
+        config.CurrentLimits.SupplyCurrentLimitEnable = true;
+
+        config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+
+        feeder.getConfigurator().apply(config);
     }
 
-    public void enableBrakeMode() {
-        // Brake mode resists motion when the pivot is not being driven.
-        pivotLeader.setNeutralMode(NeutralModeValue.Brake);
-        pivotFollower.setNeutralMode(NeutralModeValue.Brake);
-    }
 
-    public void disableBrakeMode() {
-        // Coast mode lets the pivot move more freely when disabled.
-        pivotLeader.setNeutralMode(NeutralModeValue.Coast);
-        pivotFollower.setNeutralMode(NeutralModeValue.Coast);
-    }
-
-    public Command pivotUp() {
-        // Negative voltage is the direction currently used for upward pivot motion.
+    public Command runFeeder(double percent) {
+        // Runs until the command ends, then stops the feeder motor.
         return this.startEnd(
-            () -> pivotLeader.setVoltage(-PIVOT_VOLTS),
-            () -> pivotLeader.setVoltage(0.0)
-        );
-    }
-
-    public Command pivotDown() {
-        // Positive voltage is the direction currently used for downward pivot motion.
-        return this.startEnd(
-            () -> pivotLeader.setVoltage(PIVOT_VOLTS),
-            () -> pivotLeader.setVoltage(0.0)
+            () -> feeder.setControl(feederDuty.withOutput(Math.max(-1.0, Math.min(1.0, percent)))),
+            () -> feeder.setControl(feederDuty.withOutput(0.0))
         );
     }
 
