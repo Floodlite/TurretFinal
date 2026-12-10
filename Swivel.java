@@ -1,6 +1,7 @@
 package frc.BotchoCheese.Subsystems;
 
 import com.ctre.phoenix6.hardware.TalonFX;
+import com.ctre.phoenix6.hardware.CANcoder;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
@@ -13,91 +14,82 @@ import edu.wpi.first.math.controller.PIDController;
 
 
 public class Swivel extends SubsystemBase {
-    // Single motor that feeds notes from the conveyor path into the shooter.
     private final TalonFX swivel;
-
-    // Phoenix request reused for percent-output commands.
+    private CANcoder canCoder;
     private final DutyCycleOut swivelDuty  = new DutyCycleOut(0);
 
     //Angle controls
-    private PIDController angleController; //TODO: Determine if an angle controller is usable here
-    private double angleSetpoint; //radians
+    private PIDController angleController;
+    private double angleSetpoint; //Radians
     private double currentAngle;
-    private CANcoder canCoder;
+    
 
-    public Feeder() {
+    public Swivel() {
         swivel = new TalonFX(RobotMap.SWIVEL_MOTOR_ID);
 
         TalonFXConfiguration config = new TalonFXConfiguration();
-
         config.CurrentLimits.StatorCurrentLimit = 60;
         config.CurrentLimits.StatorCurrentLimitEnable = true;
         config.CurrentLimits.SupplyCurrentLimit = 40;
         config.CurrentLimits.SupplyCurrentLimitEnable = true;
-
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
 
         swivel.getConfigurator().apply(config);
 
-        //The through-bore encoder should work the same as the regular encoder in the pose
-        canCoder = new CANCoder(RobotMap.CANCODER_ID); 
+        canCoder = new CANcoder(RobotMap.CANCODER_ID);
+
+        //Acceptable margin of error of 0.026 radians between the motor's current position and its target position
+        //Accounts for friction, inertia, mechanical defects, dust, etc.
+        angleController.setTolerance(Units.degreesToRadians(1.5));
+        angleController = new PIDController(0.5, 0.0, 0.0); //Safe placeholder values
         
-        //Angle controller configs(?)
-        /*
-        angleController = new PIDController(0, 0, 0); //PID values go here
-        angleController.setTolerance(0.025);
-        angleController.enableContinuousInput(-Math.PI, Math.PI);
-        */
+        //Unlimited, 360-degree rotation
+        //Example: If the swivel is at +175 degrees and needs to go to -175 degrees, it will turn the short way (10 degrees to get to 185) instead of the long way (350 degrees to get to 185)
+        //WARNING: DO NOT USE THIS IF THERE ARE ANY HARD STOPS OR CABLE WRAP LIMITS IN PLACE
+        angleController.enableContinuousInput(-Math.PI, Math.PI); 
     }
 
+    //Turns the swivel
+    private void setSwivelOutput(double percent) {
+        double clamped = MathUtil.clamp(percent, -1.0, 1.0);
+        swivel.setControl(swivelDuty.withOutput(clamped));
+    }
 
+    public double getCurrentAngleRadians() {
+        double rotations = canCoder.getAbsolutePosition().getValueAsDouble();
+        return MathUtil.angleModulus(Units.rotationsToRadians(rotations));
+    }
+
+    //Manual left/right control
     public Command runSwivel(double percent) {
-        // Runs until the command ends, then stops the feeder motor.
         return this.startEnd(
-            () -> swivel.setControl(swivelDuty.withOutput(Math.max(-1.0, Math.min(1.0, percent)))),
-            () -> swivel.setControl(swivelDuty.withOutput(0.0))
+            () -> setSwivelOutput(percent),
+            () -> setSwivelOutput(0.0)
         );
     }
 
-    //TODO: Fix commadns to abide by the command syntax
     //Automatically rotates the swivel to face a certain angle
-    public void swivelToDegree(double degrees) {
-        //Clamp degrees
-        if(degrees > 360.0) { degrees = 360.0; }
-        else if(degrees < 0) { degrees = 0.0; }
+    public Command swivelToDegree(double targetDegrees) {
+        double targetRadians = MathUtil.angleModulus(Units.degreesToRadians(targetDegrees));
 
-        currentAngle = canCoder.getState().Pose.getRotation().getRadians(); //TODO: Find the GetRotation equivalent for the canCoder
-        double angleToRotate = currentAngle - degrees.getRadians();
-
-        if(Math.Abs(angleToRotate) <= 0.05) { return; } //Reject request if the swivel is already close enough to the target
-        
-        bool clockwiseRotation = true;
-        if(angleToRotate < 0) { counterclockwiseRotation = false; }
-        
-        while(Math.abs(angleToRotate - currentAngle) > 0.08) {
-            if(clockwiseRotation) {
-                runSwivel(0.1);
-            }
-            else {
-                runSwivel(-0.1);
-            }
-            
-            currentAngle = canCoder.getState().Pose.getRotation().getRadians();
-        }
-        
-        /*
-        angleSetpoint = degrees.getRadians() + Math.PI + angleOffset;
-        angleController.reset();
-        angleController.setSetpoint(angleSetpoint);
-        double currentAngle = drivetrainSubsystem.getState().Pose.getRotation().getRadians();
-        double rotation = angleController.calculate(currentAngle, angleSetpoint);
-        */
-        
+        return this.run(() -> {
+                double currentRad = getCurrentAngleRadians();
+                double pidOutput = angleController.calculate(currentRad, targetRadians);
+                
+                //Clamp max auto-rotation speed (e.g. 40%) for safety while tuning
+                setSwivelOutput(MathUtil.clamp(pidOutput, -0.4, 0.4));
+            })
+            .beforeStarting(() -> {
+                angleController.reset();
+                angleController.setSetpoint(targetRadians);
+            })
+            .until(angleController::atSetpoint)
+            .finallyDo(() -> setSwivelOutput(0.0));
     }
 
     @Override
-    public void Periodic() {
+    public void periodic() {
         SmartDashboard.putNumber("Swivel Current", swivel.getStatorCurrent().getValueAsDouble());
-        SmartDashboard.putNumber("Swivel Rotation", currentAngle); 
+        SmartDashboard.putNumber("Swivel Angle (Degrees)", Units.radiansToDegrees(getCurrentAngleRadians())); 
     }
 }
