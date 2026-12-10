@@ -8,6 +8,10 @@ import com.ctre.phoenix6.configs.TalonFXConfiguration;
 
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
+import edu.wpi.first.math.MathUtil;
+import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+
 import frc.BotchoCheese.Constants.RobotMap;
 
 import edu.wpi.first.math.controller.PIDController;
@@ -37,11 +41,11 @@ public class Swivel extends SubsystemBase {
         swivel.getConfigurator().apply(config);
 
         canCoder = new CANcoder(RobotMap.CANCODER_ID);
+        angleController = new PIDController(0.5, 0.0, 0.0); //Safe placeholder values
 
         //Acceptable margin of error of 0.026 radians between the motor's current position and its target position
         //Accounts for friction, inertia, mechanical defects, dust, etc.
         angleController.setTolerance(Units.degreesToRadians(1.5));
-        angleController = new PIDController(0.5, 0.0, 0.0); //Safe placeholder values
         
         //Unlimited, 360-degree rotation
         //Example: If the swivel is at +175 degrees and needs to go to -175 degrees, it will turn the short way (10 degrees to get to 185) instead of the long way (350 degrees to get to 185)
@@ -85,6 +89,10 @@ public class Swivel extends SubsystemBase {
             })
             .until(angleController::atSetpoint)
             .finallyDo(() -> setSwivelOutput(0.0));
+    }
+
+    public boolean isAtTarget() {
+        return angleController.atSetpoint();
     }
 
     @Override

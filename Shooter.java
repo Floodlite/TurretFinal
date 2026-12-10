@@ -97,10 +97,12 @@ public class Shooter extends SubsystemBase {
         double backRps = rpsValues.length > 0 ? rpsValues[0] : 75.0;
         double frontRps = rpsValues.length > 1 ? rpsValues[1] : backRps;
         return this.runEnd(
-            () -> {
+            () -> { //Run: Run motors
                 setShooterSpeeds(backRps, frontRps);
             },
-            () -> {
+            () -> { //End: Reset targets and stop motors
+                backTargetRps = 0.0;
+                frontTargetRps = 0.0;
                 backLeftShooter.stopMotor();
                 frontShooter.stopMotor();
             }

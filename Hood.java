@@ -113,6 +113,12 @@ public class Hood extends SubsystemBase {
             });
     }
 
+    public boolean isAtTarget() {
+        double currentPos = hoodMotor.getPosition().getValueAsDouble();
+        double targetPos = hoodMotor.getClosedLoopReference().getValueAsDouble();
+        return Math.abs(targetPos - currentPos) < 0.05; 
+    }
+
     @Override
     public void periodic() {
         SmartDashboard.putNumber("Hood/Position (Rot)", hoodMotor.getPosition().getValueAsDouble());
