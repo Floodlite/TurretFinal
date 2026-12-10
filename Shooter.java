@@ -12,6 +12,7 @@ import com.ctre.phoenix6.controls.Follower;
 import com.ctre.phoenix6.signals.InvertedValue;
 import com.ctre.phoenix6.signals.MotorAlignmentValue;
 import com.ctre.phoenix6.controls.VelocityVoltage;
+import com.ctre.phoenix6.controls.MotionMagicVelocityVoltage;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
 import java.util.function.DoubleSupplier;
 
@@ -74,7 +75,7 @@ public class Shooter extends SubsystemBase {
 
         config.CurrentLimits = currentLimits;
         
-        config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
+        config.MotorOutput.NeutralMode = NeutralModeValue.Coast;
         // Preserve existing mechanism behavior while keeping positive command semantics in code.
         config.MotorOutput.Inverted = InvertedValue.Clockwise_Positive;
 
@@ -82,21 +83,21 @@ public class Shooter extends SubsystemBase {
         backRightShooter.getConfigurator().apply(config);
         frontShooter.getConfigurator().apply(config);
 
-        backRightShooter.setControl(
-        new Follower(backLeftShooter.getDeviceID(), MotorAlignmentValue.Aligned)
-);
+        /*POTENTIAL STALLING PROBLEM
+        * Both motors face the same direction on the same side of the robot: Use MotorAlignmentValue.Aligned (or false)
+        * Both motors face each other on opposite sides of a shaft: Use MotorAlignmentValue.Opposed (or true)
+        */
+        backRightShooter.setControl(new Follower(backLeftShooter.getDeviceID(), MotorAlignmentValue.Aligned));
     }
 
-    private final VelocityVoltage shooterVelocityRequest = new VelocityVoltage(0);
+    private final MotionMagicVelocityVoltage shooterVelocityRequest = new MotionMagicVelocityVoltage(0);
 
     //Commands
     public Command shootRps(double... rpsValues) {
-        // One argument drives both back and front to the same RPS.
-        // Two arguments let autos/operator code split back and front wheel targets.
+        double backRps = rpsValues.length > 0 ? rpsValues[0] : 75.0;
+        double frontRps = rpsValues.length > 1 ? rpsValues[1] : backRps;
         return this.runEnd(
             () -> {
-                double backRps = rpsValues.length > 0 ? rpsValues[0] : 75.0;
-                double frontRps = rpsValues.length > 1 ? rpsValues[1] : backRps;
                 setShooterSpeeds(backRps, frontRps);
             },
             () -> {
@@ -118,11 +119,20 @@ public class Shooter extends SubsystemBase {
     public Command shootRps(DoubleSupplier backRpsSupplier, DoubleSupplier frontRpsSupplier) {
         return this.runEnd(
             () -> setShooterSpeeds(backRpsSupplier.getAsDouble(), frontRpsSupplier.getAsDouble()),
-            () -> {
+            () -> { //Stop shooters
+                backTargetRps = 0.0;
+                frontTargetRps = 0.0;
                 backLeftShooter.stopMotor();
                 frontShooter.stopMotor();
             }
         );
+    }
+
+    //Returns whether or not the wheels are at their target running speed
+    public boolean isAtSpeed() {
+      double backError = Math.abs(backTargetRps - backLeftShooter.getVelocity().getValueAsDouble());
+      double frontError = Math.abs(frontTargetRps - frontShooter.getVelocity().getValueAsDouble());
+      return backTargetRps > 0.0 && backError < 2.0 && frontError < 2.0;
     }
 
     //Periodic
