@@ -5,6 +5,7 @@ import com.ctre.phoenix6.configs.Slot0Configs;
 import com.ctre.phoenix6.configs.SoftwareLimitSwitchConfigs;
 import com.ctre.phoenix6.configs.TalonFXConfiguration;
 import com.ctre.phoenix6.controls.PositionVoltage;
+import com.ctre.phoenix6.controls.DutyCycleOut;
 import com.ctre.phoenix6.hardware.TalonFX;
 import com.ctre.phoenix6.signals.NeutralModeValue;
 
@@ -76,7 +77,7 @@ public class Hood extends SubsystemBase {
     }
 
     /**
-     * Command factory for manual tweaking (e.g., D-Pad up/down).
+     * Command factory for manual tweaking (e.g. D-Pad up/down).
      * Adds/subtracts from the current position.
      */
     public Command jogHood(double rotationsToMove) {
@@ -88,10 +89,42 @@ public class Hood extends SubsystemBase {
         );
     }
 
+    /**
+     * Automatically sets the hood to its resting position so that you don't have to manually set it down on startup every time
+     * Ensures that the encoder always starts with the correct reading for 0.0
+     * Call hood.homeHood() at the start of autonomous
+     * Slowly drives the hood down until it stalls against the physical hard stop, then zeros the encoder so soft limits and setpoints are 100% accurate.
+    */
+    public Command homeHood() {
+        DutyCycleOut homeRequest = new DutyCycleOut(-0.15); // 15% power downward
+    
+        return this.run(() -> {
+                //Temporarily bypass soft limits while seeking the physical zero
+                hoodMotor.setControl(homeRequest.withIgnoreSoftwareLimits(true));
+            })
+            //Stop automatically once the stator current spikes above 10 Amps (stalled on hard stop)
+            .until(() -> hoodMotor.getStatorCurrent().getValueAsDouble() > 10.0)
+            .finallyDo((interrupted) -> {
+                hoodMotor.setControl(new DutyCycleOut(0.0));
+                //Only zero the sensor if we actually hit the hard stop (wasn't canceled early)
+                if (!interrupted) {
+                    hoodMotor.setPosition(0.0);
+                }
+            });
+    }
+
     @Override
     public void periodic() {
         SmartDashboard.putNumber("Hood/Position (Rot)", hoodMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Target (Rot)", hoodMotor.getClosedLoopReference().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Stator Current", hoodMotor.getStatorCurrent().getValueAsDouble());
     }
+
+    /*
+    MAX_ROTATIONS CALIBRATION GUIDE
+    1. Disable ForwardSoftLimitEnable temporarily.
+    2. Push the hood all the way down against its bottom physical hard stop and turn the robot on (or call hoodMotor.setPosition(0.0)). This establishes 0.0 as your true physical bottom.
+    3. Slowly jog the hood up using jogHood() until it reaches the highest angle you want before hitting the top hard stop.
+    4. Read Hood/Position (Rot) from SmartDashboard, subtract 0.1 or 0.2 rotations as a safety buffer, and enter that as your MAX_ROTATIONS. Re-enable the soft limit.
+    */
 }
