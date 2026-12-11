@@ -17,7 +17,7 @@ Robotics teams wanting to leverage the power and versatility of a turret system 
 3. In your RobotMap.java file, assign ID values to each of the subsystems' motors and encoders <br>
 4. Download the RobotContainer.java file and insert it into your main java/src/frc folder <br>
 5. Add your remaining subsystems to the RobotContainer (intake, indexer, climber, etc), and add them to the shoot commands' parallel sequences <br>
-  * An optional feeder subsystem has been included in the shoot commands for demonstration purposes, so you may also need a feeder class to populate it
+  * An optional feeder subsystem has been included in the shoot commands for demonstration purposes, so you may also need a feeder class to populate it <br>
 
 <br>
 <b>Controls</b><br>
