@@ -35,3 +35,14 @@ Changes Amended: <br>
 * Possibly removed motor stalling from follower motors turning the wrong way compared to their leader motors
 * Applied motion magic velocity easing in the shooterVelocityRequest
 * Set shooter motors to coast mode instead of brake mode to avoid causing damage on abrupt stops
+
+<br><br>
+<u>Log 4: 12/10</u> <br>
+Tool: Gemini <br>
+Active Version: Commit 537cedc3712b2ae5ed261b5b7cb1524ed9ce0153 <br>
+Task: Review the newly created RobotContainer file for any bugs or technical faults <br>
+Changed Amended: <br>
+* Fixed command factory syntax for joystick controls
+* Re-added feeder commands after initially removing them
+* Fixed several typos where "hood" was spelled as "hoot," like an owl
+* Removed redundant and/or detrimental timeouts during auto commands
