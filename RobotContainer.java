@@ -100,52 +100,59 @@ public class RobotContainer {
     }
 
     private void registerNamedCommands() {
-        final double pivotDownSeconds = 0.6; // tune this "X seconds" value
-        final double firstShotPivotDownSeconds = 0.3;
-        final double travelPivotDownSeconds = 0.6;
-        final double autoIntakeSecondsAfterPivotDown = 5.0;
-
         // These names must match the event markers referenced by PathPlanner autos.
+        NamedCommands.registerCommand(
+            "CalibrateHood",
+            Commands.sequence(
+                hood.homeHood().withTimeout(5.0)
+            ).withTimeout(3.0)
+        );
+        
         NamedCommands.registerCommand(
             "Shoot",
             Commands.sequence(
                 shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
             ).withTimeout(3.0)
         );
+        
         NamedCommands.registerCommand(
             "ShootFirstWithHoodDown",
             Commands.deadline(
                 Commands.sequence(
                     shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
                 ).withTimeout(3.0),
-                pivot.pivotDown().withTimeout(firstShotPivotDownSeconds)
+                hoot.setHoodAngle(0.0).withTimeout(1.5)
             )
         );
 
-        Command pivotDownAndRun = Commands.sequence(
-            pivot.pivotDown().withTimeout(pivotDownSeconds),
-            Commands.parallel(
-                intake.runIntake(INTAKE_ASSIST_INTAKE_DUTY),
-                indexer.runIndexer(INTAKE_ASSIST_INDEXER_DUTY),
-                feeder.runFeeder(INTAKE_ASSIST_FEEDER_DUTY),
-                shooter.shootRps(0.0, -25.0)
-            ).withTimeout(autoIntakeSecondsAfterPivotDown)
-        );
-        NamedCommands.registerCommand("PivotDownAndRun", pivotDownAndRun);
-        NamedCommands.registerCommand("PivotDownOnly", pivot.pivotDown().withTimeout(pivotDownSeconds));
-        NamedCommands.registerCommand("PivotDownOnlyShort", pivot.pivotDown().withTimeout(travelPivotDownSeconds));
-        // Keep legacy name mapped to the new behavior so existing autos still work.
-        NamedCommands.registerCommand("PivotDown", pivotDownAndRun);
-        
         NamedCommands.registerCommand(
-            "Intake",
-            Commands.parallel(
-                intake.runIntake(0.85), //increase intake speed during auto
-                indexer.runIndexer(INTAKE_ASSIST_INDEXER_DUTY),
-                feeder.runFeeder(INTAKE_ASSIST_FEEDER_DUTY),
-                shooter.shootRps(0.0, -25.0)
+            "ShootFirstWithHoodUp",
+            Commands.deadline(
+                Commands.sequence(
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
+                ).withTimeout(3.0),
+                hoot.setHoodAngle(1.0).withTimeout(2.0)
             )
         );
+
+        NamedCommands.registerCommand(
+            "ShootFirstWithHoodHalfway",
+            Commands.deadline(
+                Commands.sequence(
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
+                ).withTimeout(3.0),
+                hoot.setHoodAngle(0.5).withTimeout(2.0)
+            )
+        );
+
+        NamedCommands.registerCommand("HoodDownOnly", hood.setHoodAngle(0.0).withTimeout(2.0));
+        NamedCommands.registerCommand("HoodUpOnly", hood.setHoodAngle(1.0).withTimeout(2.0));
+        NamedCommands.registerCommand("HoodHalfwayOnly", hood.setHoodAngle(0.5).withTimeout(2.0));    
+
+        NamedCommands.registerCommand("Swivel 0-Degrees", swivel.swivelToDegree(0.0).withTimeout(4.0));
+        NamedCommands.registerCommand("Swivel 90-Degrees", swivel.swivelToDegree(90.0).withTimeout(4.0));
+        NamedCommands.registerCommand("Swivel 180-Degrees", swivel.swivelToDegree(180.0).withTimeout(4.0));
+        NamedCommands.registerCommand("Swivel 270-Degrees", swivel.swivelToDegree(-90.0).withTimeout(4.0));
     }
 
     private void configureDashboard() {
