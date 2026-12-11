@@ -15,6 +15,14 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.BotchoCheese.Constants.RobotMap;
 
+//Mechanism visualization imports
+import edu.wpi.first.wpilibj.smartdashboard.Mechanism2d;
+import edu.wpi.first.wpilibj.smartdashboard.MechanismLigament2d;
+import edu.wpi.first.wpilibj.smartdashboard.MechanismRoot2d;
+import edu.wpi.first.wpilibj.util.Color;
+import edu.wpi.first.wpilibj.util.Color8Bit;
+
+
 public class Hood extends SubsystemBase {
     private final TalonFX hoodMotor;
     
@@ -24,6 +32,15 @@ public class Hood extends SubsystemBase {
     //Replace with your actual safe limits once tested
     private static final double MIN_ROTATIONS = 0.0; // e.g., flush against the hard stop (low shot)
     private static final double MAX_ROTATIONS = 5.0; // e.g., fully extended (high shot)
+
+    //Mechanism2d visualization (50x50 canvas)
+    private final Mechanism2d hoodMech = new Mechanism2d(50, 50);
+    //Anchor the hood pivot near the bottom left at X=10, Y=10
+    private final MechanismRoot2d hoodRoot = hoodMech.getRoot("HoodRoot", 10, 10);
+    //Create a red line 25 units long, thickness of 6
+    private final MechanismLigament2d hoodLigament = hoodRoot.append(
+        new MechanismLigament2d("HoodAngle", 25, 0, 6, new Color8Bit(Color.kRed))
+    );
 
     public Hood() {
         hoodMotor = new TalonFX(RobotMap.HOOD_MOTOR_ID);
@@ -56,6 +73,8 @@ public class Hood extends SubsystemBase {
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
 
         hoodMotor.getConfigurator().apply(config);
+
+        SmartDashboard.putData("Sim/HoodFromSide", hoodMech);
     }
 
     /**
@@ -124,6 +143,11 @@ public class Hood extends SubsystemBase {
         SmartDashboard.putNumber("Hood/Position (Rot)", hoodMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Target (Rot)", hoodMotor.getClosedLoopReference().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Stator Current", hoodMotor.getStatorCurrent().getValueAsDouble());
+    
+        //Map the 0.0 -> 5.0 motor rotations to a 0 -> 60 degree visual angle
+        double currentRotations = hoodMotor.getPosition().getValueAsDouble();
+        double visualAngleDegrees = (currentRotations / MAX_ROTATIONS) * 60.0;
+        hoodLigament.setAngle(visualAngleDegrees);
     }
 
     /*
