@@ -57,13 +57,6 @@ public class RobotContainer {
     private static final double SHOOT_INTAKE_DUTY = 0.6;
     private static final double SHOOT_INDEXER_DUTY = 0.5;
     private static final double SHOOT_FEEDER_DUTY = 0.7;
-    // Brownout mitigation for intake-assist/reverse flows: keep intake stronger than feeder/indexer.
-    private static final double INTAKE_ASSIST_INTAKE_DUTY = 0.75;
-    private static final double INTAKE_ASSIST_INDEXER_DUTY = -0.5;
-    private static final double INTAKE_ASSIST_FEEDER_DUTY = -0.1;
-    private static final double REVERSE_INTAKE_DUTY = -0.6;
-    private static final double REVERSE_INDEXER_DUTY = -0.5;
-    private static final double REVERSE_FEEDER_DUTY = -0.1;
     private static final double SHOOTER_SPINUP_TIMEOUT_SECONDS = 1;
 
     // USB controller ports: driver on 0, operator on 1.
@@ -76,10 +69,8 @@ public class RobotContainer {
 
     // Mechanism subsystems used by button bindings and autos.
     public final Shooter shooter = new Shooter();
-    public final Feeder feeder = new Feeder();
-    public final Intake intake = new Intake();
-    public final Indexer indexer = new Indexer();
-    public final Pivot pivot = new Pivot();
+    public final Swivel swivel = new Swivel();
+    public final Hood hood = new Hood();
 
     // Default driver request is field-centric open-loop drive.
     public static final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
@@ -118,26 +109,14 @@ public class RobotContainer {
         NamedCommands.registerCommand(
             "Shoot",
             Commands.sequence(
-                shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
-                Commands.parallel(
-                    shooter.shootRps(90.0),
-                    intake.runIntake(SHOOT_INTAKE_DUTY),
-                    indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
-                )
+                shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
             ).withTimeout(3.0)
         );
         NamedCommands.registerCommand(
-            "ShootFirstWithPivotDown",
+            "ShootFirstWithHoodDown",
             Commands.deadline(
                 Commands.sequence(
-                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
-                    Commands.parallel(
-                        shooter.shootRps(90.0),
-                        intake.runIntake(SHOOT_INTAKE_DUTY),
-                        indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                        feeder.runFeeder(SHOOT_FEEDER_DUTY)
-                    )
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
                 ).withTimeout(3.0),
                 pivot.pivotDown().withTimeout(firstShotPivotDownSeconds)
             )
@@ -180,10 +159,6 @@ public class RobotContainer {
         SmartDashboard.putBoolean(AUTO_START_POSE_SEEDED_KEY, false);
     }
 
-    private void configureAutoChooser() {
-        // Use PathPlanner's built-in chooser so dashboards see the standard auto chooser shape.
-    }
-
     private static double applyDriveDeadband(double value) {
         return MathUtil.applyDeadband(value, DRIVE_DEADBAND);
     }
@@ -194,7 +169,6 @@ public class RobotContainer {
     }
 
     private void configureDriverBindings() {
-        System.out.println("Driver bindings configured;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;");
         // Left stick commands translation, right stick commands rotation.
         drivetrain.setDefaultCommand(
             drivetrain.applyRequest(() ->
@@ -203,7 +177,6 @@ public class RobotContainer {
                     .withRotationalRate(-applyDriveDeadband(JOYSTICK1_CONTROLLER.getRightX()) * MaxAngularRate)
             )
         );
-        System.out.println((JOYSTICK1_CONTROLLER.getLeftY()) + "[][][][][][][][][][][][][][][][[][][][][][][]][][][][][][][][][][][][][][");
 
         JOYSTICK1_CONTROLLER.x().whileTrue(drivetrain.applyRequest(() -> brake));
 
@@ -232,28 +205,22 @@ public class RobotContainer {
     }
 
     private void configureOperatorBindings() {
-        // Pivot controls
-        JOYSTICK2_CONTROLLER.povUp().whileTrue(pivot.pivotUp());
-        JOYSTICK2_CONTROLLER.povDown().whileTrue(pivot.pivotDown());
-
-        // Intake balls / anti-jam
-        JOYSTICK2_CONTROLLER.leftTrigger().whileTrue(
-            Commands.parallel(
-                intake.runIntake(INTAKE_ASSIST_INTAKE_DUTY),
-                indexer.runIndexer(INTAKE_ASSIST_INDEXER_DUTY),
-                feeder.runFeeder(INTAKE_ASSIST_FEEDER_DUTY),
-                shooter.shootRps(0.0, -10.0)
-            )
+        //Swivel controls: snap to cardinal direction
+        JOYSTICK2_CONTROLLER.povUp().onTrue(swivel.swivelToDegree(0.0));
+        JOYSTICK2_CONTROLLER.povRight().onTrue(swivel.swivelToDegree(90.0));
+        JOYSTICK2_CONTROLLER.povDown().onTrue(swivel.swivelToDegree(180.0));
+        JOYSTICK2_CONTROLLER.povLeft().onTrue(swivel.swivelToDegree(-90.0));
+        
+        //Manual free swivel rotation (left joystick)
+        swivel.setDefaultCommand(
+            swivel.run(() -> swivel.runSwivel(MathUtil.applyDeadband(operatorController.getLeftX(), 0.1)))
         );
+        
+        //Hood up
+        JOYSTICK2_CONTROLLER.leftTrigger().whileTrue(hood.jogHood(0.1));
 
-        // Reverse all conveyors
-        JOYSTICK2_CONTROLLER.b().whileTrue(
-            Commands.parallel(
-                intake.runIntake(REVERSE_INTAKE_DUTY),
-                indexer.runIndexer(REVERSE_INDEXER_DUTY),
-                feeder.runFeeder(REVERSE_FEEDER_DUTY)
-            )
-        );
+        //Hood down
+        JOYSTICK2_CONTROLLER.leftTrigger().whileTrue(hood.jogHood(-0.1));
 
         // Big shot
         JOYSTICK2_CONTROLLER.rightTrigger().toggleOnTrue(
@@ -261,9 +228,6 @@ public class RobotContainer {
                 shooter.shootRps(120.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(120.0),
-                    intake.runIntake(SHOOT_INTAKE_DUTY),
-                    indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
@@ -274,9 +238,6 @@ public class RobotContainer {
                 shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(90.0),
-                    intake.runIntake(SHOOT_INTAKE_DUTY),
-                    indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
@@ -286,28 +247,22 @@ public class RobotContainer {
             shooter.shootRps(this::getXShotBackRps, this::getXShotFrontRps)
         );
 
-        // Lob shot (back, front)
+        //Lob shot (back, front)
         JOYSTICK2_CONTROLLER.y().toggleOnTrue(
             Commands.sequence(
                 shooter.shootRps(120.0, 40).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(120.0, 40),
-                    intake.runIntake(SHOOT_INTAKE_DUTY),
-                    indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
 
-        // Line-drive shot (back, front)
+        //Line-drive shot (back, front)
         JOYSTICK2_CONTROLLER.a().toggleOnTrue(
             Commands.sequence(
                 shooter.shootRps(40, 120.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(40, 120.0),
-                    intake.runIntake(SHOOT_INTAKE_DUTY),
-                    indexer.runIndexer(SHOOT_INDEXER_DUTY),
-                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
