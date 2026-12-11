@@ -30,9 +30,8 @@ import frc.BotchoCheese.Constants.RobotMap;
 import frc.BotchoCheese.Constants.TunerConstants;
 import frc.BotchoCheese.Subsystems.CommandSwerveDrivetrain;
 import frc.BotchoCheese.Subsystems.Feeder;
-import frc.BotchoCheese.Subsystems.Indexer;
-import frc.BotchoCheese.Subsystems.Intake;
-import frc.BotchoCheese.Subsystems.Pivot;
+import frc.BotchoCheese.Subsystems.Hood;
+import frc.BotchoCheese.Subsystems.Swivel;
 import frc.BotchoCheese.Subsystems.Shooter;
 import frc.BotchoCheese.Utils.DebugLog;
 
@@ -71,6 +70,7 @@ public class RobotContainer {
     public final Shooter shooter = new Shooter();
     public final Swivel swivel = new Swivel();
     public final Hood hood = new Hood();
+    private final Feeder feeder = new Feeder(); //Left in so that the shoot commands make more sense
 
     // Default driver request is field-centric open-loop drive.
     public static final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
@@ -111,17 +111,19 @@ public class RobotContainer {
         NamedCommands.registerCommand(
             "Shoot",
             Commands.sequence(
-                shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
+                shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
+                feeder.runFeeder(SHOOT_FEEDER_DUTY)
             ).withTimeout(3.0)
         );
         
         NamedCommands.registerCommand(
             "ShootFirstWithHoodDown",
-            Commands.deadline(
+            Commands.deadline( //Stops the whole sequence once the fist command finishes
                 Commands.sequence(
-                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
-                ).withTimeout(3.0),
-                hoot.setHoodAngle(0.0).withTimeout(1.5)
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
+                ),
+                hoot.setHoodAngle(0.0)
             )
         );
 
@@ -129,9 +131,10 @@ public class RobotContainer {
             "ShootFirstWithHoodUp",
             Commands.deadline(
                 Commands.sequence(
-                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
-                ).withTimeout(3.0),
-                hoot.setHoodAngle(1.0).withTimeout(2.0)
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
+                ),
+                hoot.setHoodAngle(1.0)
             )
         );
 
@@ -139,20 +142,21 @@ public class RobotContainer {
             "ShootFirstWithHoodHalfway",
             Commands.deadline(
                 Commands.sequence(
-                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS)
-                ).withTimeout(3.0),
-                hoot.setHoodAngle(0.5).withTimeout(2.0)
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
+                ),
+                hoot.setHoodAngle(0.5)
             )
         );
 
         NamedCommands.registerCommand("HoodDownOnly", hood.setHoodAngle(0.0).withTimeout(2.0));
         NamedCommands.registerCommand("HoodUpOnly", hood.setHoodAngle(1.0).withTimeout(2.0));
         NamedCommands.registerCommand("HoodHalfwayOnly", hood.setHoodAngle(0.5).withTimeout(2.0));    
-
-        NamedCommands.registerCommand("Swivel 0-Degrees", swivel.swivelToDegree(0.0).withTimeout(4.0));
-        NamedCommands.registerCommand("Swivel 90-Degrees", swivel.swivelToDegree(90.0).withTimeout(4.0));
-        NamedCommands.registerCommand("Swivel 180-Degrees", swivel.swivelToDegree(180.0).withTimeout(4.0));
-        NamedCommands.registerCommand("Swivel 270-Degrees", swivel.swivelToDegree(-90.0).withTimeout(4.0));
+        
+        NamedCommands.registerCommand("Swivel 0-Degrees", swivel.swivelToDegree(0.0));
+        NamedCommands.registerCommand("Swivel 90-Degrees", swivel.swivelToDegree(90.0));
+        NamedCommands.registerCommand("Swivel 180-Degrees", swivel.swivelToDegree(180.0));
+        NamedCommands.registerCommand("Swivel 270-Degrees", swivel.swivelToDegree(-90.0));
     }
 
     private void configureDashboard() {
@@ -220,14 +224,14 @@ public class RobotContainer {
         
         //Manual free swivel rotation (left joystick)
         swivel.setDefaultCommand(
-            swivel.run(() -> swivel.runSwivel(MathUtil.applyDeadband(operatorController.getLeftX(), 0.1)))
+            swivel.runSwivel(MathUtil.applyDeadband(JOYSTICK2_CONTROLLER.getLeftX(), 0.1))
         );
         
         //Hood up
         JOYSTICK2_CONTROLLER.leftTrigger().whileTrue(hood.jogHood(0.1));
 
         //Hood down
-        JOYSTICK2_CONTROLLER.leftTrigger().whileTrue(hood.jogHood(-0.1));
+        JOYSTICK2_CONTROLLER.leftBumper().whileTrue(hood.jogHood(-0.1));
 
         // Big shot
         JOYSTICK2_CONTROLLER.rightTrigger().toggleOnTrue(
@@ -235,6 +239,7 @@ public class RobotContainer {
                 shooter.shootRps(120.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(120.0),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
@@ -245,6 +250,7 @@ public class RobotContainer {
                 shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(90.0),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
@@ -260,6 +266,7 @@ public class RobotContainer {
                 shooter.shootRps(120.0, 40).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(120.0, 40),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
@@ -270,6 +277,7 @@ public class RobotContainer {
                 shooter.shootRps(40, 120.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                 Commands.parallel(
                     shooter.shootRps(40, 120.0),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
                 )
             )
         );
