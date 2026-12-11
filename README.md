@@ -11,7 +11,7 @@ This turret mechanism consists of three distinct subsystems: <br>
 Robotics teams wanting to leverage the power and versatility of a turret system for shooting-based games <br>
 
 <br>
-<b>User Guide</b>
+<b>User Guide</b> <br>
 1. Download the Shooter.java, Swivel.java, and Hood.java files and insert them into your Subsystems folder <br>
 2. Change the import package names to correspond to the name of your current repo (instead of <i>BotchoCheese</i>) <br>
 3. In your RobotMap.java file, assign ID values to each of the subsystems' motors and encoders <br>
