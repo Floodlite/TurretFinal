@@ -156,9 +156,13 @@ public class RobotContainer {
         NamedCommands.registerCommand("HoodHalfwayOnly", hood.setHoodAngle(0.5).withTimeout(2.0));    
         
         NamedCommands.registerCommand("Swivel 0-Degrees", swivel.swivelToDegree(0.0));
+        NamedCommands.registerCommand("Swivel 45-Degrees", swivel.swivelToDegree(45.0));
         NamedCommands.registerCommand("Swivel 90-Degrees", swivel.swivelToDegree(90.0));
+        NamedCommands.registerCommand("Swivel 135-Degrees", swivel.swivelToDegree(135.0));
         NamedCommands.registerCommand("Swivel 180-Degrees", swivel.swivelToDegree(180.0));
-        NamedCommands.registerCommand("Swivel 270-Degrees", swivel.swivelToDegree(-90.0));
+        NamedCommands.registerCommand("Swivel 225-Degrees", swivel.swivelToDegree(225.0));
+        NamedCommands.registerCommand("Swivel 270-Degrees", swivel.swivelToDegree(270.0));
+        NamedCommands.registerCommand("Swivel 315-Degrees", swivel.swivelToDegree(315.0));
     }
 
     private void configureDashboard() {
