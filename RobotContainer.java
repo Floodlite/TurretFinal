@@ -111,8 +111,10 @@ public class RobotContainer {
         NamedCommands.registerCommand(
             "Shoot",
             Commands.sequence(
-                shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
-                feeder.runFeeder(SHOOT_FEEDER_DUTY)
+                Commands.sequence(
+                    shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
+                    feeder.runFeeder(SHOOT_FEEDER_DUTY)
+                ),
             ).withTimeout(3.0)
         );
         
@@ -123,7 +125,7 @@ public class RobotContainer {
                     shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                     feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
                 ),
-                hoot.setHoodAngle(0.0)
+                hood.setHoodAngle(0.0)
             )
         );
 
@@ -134,7 +136,7 @@ public class RobotContainer {
                     shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                     feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
                 ),
-                hoot.setHoodAngle(1.0)
+                hood.setHoodAngle(1.0)
             )
         );
 
@@ -145,7 +147,7 @@ public class RobotContainer {
                     shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                     feeder.runFeeder(SHOOT_FEEDER_DUTY).withTimeout(1.0)
                 ),
-                hoot.setHoodAngle(0.5)
+                hood.setHoodAngle(0.5)
             )
         );
 
