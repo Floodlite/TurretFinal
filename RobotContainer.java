@@ -114,7 +114,7 @@ public class RobotContainer {
                 Commands.sequence(
                     shooter.shootRps(90.0).withTimeout(SHOOTER_SPINUP_TIMEOUT_SECONDS),
                     feeder.runFeeder(SHOOT_FEEDER_DUTY)
-                ),
+                )
             ).withTimeout(3.0)
         );
         
