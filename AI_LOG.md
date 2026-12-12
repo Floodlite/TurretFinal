@@ -46,3 +46,11 @@ Changed Amended: <br>
 * Re-added feeder commands after initially removing them
 * Fixed several typos where "hood" was spelled as "hoot," like an owl
 * Removed redundant and/or detrimental timeouts during auto commands
+
+<br><br>
+<u>Log 5: 12/11</u> <br>
+Tool: Gemini <br>
+Active version: Commit 92436857b93aa387883cd6d5dfabd5667d55094e <br>
+Task: Outline potential ways to demonstrate subsystem functionality without a physical robot <br>
+Changes Amended: <br>
+* Decided on and implemented 2D Mechanism2d drawings to act as visualizations for each mechanism (viewable in SmartDashboard)
