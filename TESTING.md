@@ -1,5 +1,5 @@
 Running the 2D Simulation
-1. Follow the ssetup steps in README.md
+1. Follow the setup steps in README.md
 2. Open the VS Code command palette (Ctrl+Shift+P or Cmd+Shift+P)
 3. Run WPILib: Simulate Robot Code --> Sim GUI
 4. In the Sim GUI application, go to NetworkTables --> SmartDashboard --> Sim
