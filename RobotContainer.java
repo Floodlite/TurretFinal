@@ -230,7 +230,7 @@ public class RobotContainer {
         
         //Manual free swivel rotation (left joystick)
         swivel.setDefaultCommand(
-            swivel.runSwivel(MathUtil.applyDeadband(JOYSTICK2_CONTROLLER.getLeftX(), 0.1))
+            swivel.runSwivel(() -> MathUtil.applyDeadband(JOYSTICK2_CONTROLLER.getLeftX(), 0.1))
         );
         
         //Hood up
