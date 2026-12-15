@@ -15,6 +15,20 @@ import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.BotchoCheese.Constants.RobotMap;
 
+//Mechanism visualization imports
+import edu.wpi.first.wpilibj.smartdashboard.Mechanism2d;
+import edu.wpi.first.wpilibj.smartdashboard.MechanismLigament2d;
+import edu.wpi.first.wpilibj.smartdashboard.MechanismRoot2d;
+import edu.wpi.first.wpilibj.util.Color;
+import edu.wpi.first.wpilibj.util.Color8Bit;
+//Simulation motor physics imports
+import edu.wpi.first.math.system.plant.DCMotor;
+import edu.wpi.first.math.system.plant.LinearSystemId;
+import edu.wpi.first.math.util.Units;
+import edu.wpi.first.wpilibj.RobotController;
+import edu.wpi.first.wpilibj.simulation.DCMotorSim;
+
+
 public class Hood extends SubsystemBase {
     private final TalonFX hoodMotor;
     
@@ -24,6 +38,25 @@ public class Hood extends SubsystemBase {
     //Replace with your actual safe limits once tested
     private static final double MIN_ROTATIONS = 0.0; // e.g., flush against the hard stop (low shot)
     private static final double MAX_ROTATIONS = 5.0; // e.g., fully extended (high shot)
+
+    //Mechanism2d visualization (50x50 canvas)
+    private final Mechanism2d hoodMech = new Mechanism2d(50, 50);
+    //Anchor the hood pivot near the bottom left at X=10, Y=10
+    private final MechanismRoot2d hoodRoot = hoodMech.getRoot("HoodRoot", 10, 10);
+    //Create a red line 25 units long, thickness of 6
+    private final MechanismLigament2d hoodLigament = hoodRoot.append(
+        new MechanismLigament2d("HoodAngle", 25, 0, 6, new Color8Bit(Color.kRed))
+    );
+    private static final double HOOD_GEAR_RATIO = 10.0; //Motor rotations / output rotations
+    private final DCMotorSim m_hoodSim = new DCMotorSim(
+        LinearSystemId.createDCMotorSystem(
+            DCMotor.getKrakenX60(1), //Simulates 1 motor
+            0.002, // J (Moment of Inertia in kg*m^2) (placeholder number, find real value in CAD)
+            HOOD_GEAR_RATIO
+        ),
+        DCMotor.getKrakenX60(1)
+    );
+
 
     public Hood() {
         hoodMotor = new TalonFX(RobotMap.HOOD_MOTOR_ID);
@@ -47,7 +80,7 @@ public class Hood extends SubsystemBase {
 
         //3. Very low current limits since the hood is lightweight
         CurrentLimitsConfigs currentLimits = new CurrentLimitsConfigs();
-        currentLimits.StatorCurrentLimit = 15.0; // Stall harmlessly if it hits something
+        currentLimits.StatorCurrentLimit = 15.0; //Stall harmlessly if it hits something
         currentLimits.StatorCurrentLimitEnable = true;
         currentLimits.SupplyCurrentLimit = 10.0;
         currentLimits.SupplyCurrentLimitEnable = true;
@@ -56,6 +89,8 @@ public class Hood extends SubsystemBase {
         config.MotorOutput.NeutralMode = NeutralModeValue.Brake;
 
         hoodMotor.getConfigurator().apply(config);
+
+        SmartDashboard.putData("Sim/HoodFromSide", hoodMech);
     }
 
     /**
@@ -124,6 +159,30 @@ public class Hood extends SubsystemBase {
         SmartDashboard.putNumber("Hood/Position (Rot)", hoodMotor.getPosition().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Target (Rot)", hoodMotor.getClosedLoopReference().getValueAsDouble());
         SmartDashboard.putNumber("Hood/Stator Current", hoodMotor.getStatorCurrent().getValueAsDouble());
+    
+        //Map the 0.0 -> 5.0 motor rotations to a 0 -> 60 degree visual angle
+        double currentRotations = hoodMotor.getPosition().getValueAsDouble();
+        double visualAngleDegrees = (currentRotations / MAX_ROTATIONS) * 60.0;
+        hoodLigament.setAngle(visualAngleDegrees);
+    }
+
+    //Update motor simulation every timestep
+    @Override
+    public void simulationPeriodic() {
+        var hoodSim = hoodMotor.getSimState();
+
+        //1. Feed battery voltage and step the physics model forward by 20ms
+        hoodSim.setSupplyVoltage(RobotController.getBatteryVoltage());
+        hoodPhysicsSim.setInputVoltage(hoodSim.getMotorVoltage());
+        hoodPhysicsSim.update(0.020);
+
+        //2. Convert output rotations to motor rotor rotations
+        double motorRotations = hoodPhysicsSim.getAngularPositionRotations() * HOOD_GEAR_RATIO;
+        double motorRps = Units.radiansToRotations(hoodPhysicsSim.getAngularVelocityRadPerSec()) * HOOD_GEAR_RATIO;
+
+        //3. Write rotor position and velocity back to the simulated TalonFX
+        hoodSim.setRawRotorPosition(motorRotations);
+        hoodSim.setRotorVelocity(motorRps);
     }
 
     /*

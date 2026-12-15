@@ -46,3 +46,21 @@ Changed Amended: <br>
 * Re-added feeder commands after initially removing them
 * Fixed several typos where "hood" was spelled as "hoot," like an owl
 * Removed redundant and/or detrimental timeouts during auto commands
+
+<br><br>
+<u>Log 5: 12/11</u> <br>
+Tool: Gemini <br>
+Active version: Commit 92436857b93aa387883cd6d5dfabd5667d55094e <br>
+Task: Outline potential ways to demonstrate subsystem functionality without a physical robot <br>
+Changes Amended: <br>
+* Decided on and implemented Mechanism2d drawings to act as visualizations for each mechanism (viewable in the Sim GUI)
+
+
+<br><br>
+<u>Log 6: 12/13</u> <br>
+Tool: Gemini <br>
+Active version: Commit 8b10171a8ffb7f942e20772638cef1b72e7e5d8b <br>
+Task: Fix the problem where Mechanism2d simulations do not respond to controller/keyboard inputs <br>
+Changes Amended: <br>
+* Implemented simulationPeriodic methods and motor physics sims to Hood and Swivel subsystems to resolve the error
+* Added an overload to the manual swivel control function to translate controller inputs to usable rotation values
